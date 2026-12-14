@@ -1,0 +1,41 @@
+{
+  "name": "ai-studio-veo-hub",
+  "version": "1.0.0",
+  "description": "Standalone Electron Desktop Studio & MCP Hub for Google Veo Text-to-Video via Multi-Account Hybrid Chrome Extension",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/huynhphamthanhtri/ai-studio-veo-hub.git"
+  },
+  "type": "module",
+  "main": "dist/electron/main.js",
+  "scripts": {
+    "dev": "tsx watch src/server/index.ts",
+    "start": "tsx src/server/index.ts",
+    "start:prod": "node dist/server/index.js",
+    "mcp": "tsx src/mcp/index.ts",
+    "mcp:prod": "node dist/mcp/index.js",
+    "build": "tsc",
+    "setup": "npm install && npx playwright install chromium && npm run build",
+    "update": "git pull --ff-only && npm install && npm run build",
+    "app": "npm run build && electron dist/electron/main.js",
+    "app:only": "electron dist/electron/main.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "express": "^4.21.2",
+    "playwright": "^1.52.0",
+    "ws": "^8.18.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.1",
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.18.1",
+    "electron": "^35.2.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}

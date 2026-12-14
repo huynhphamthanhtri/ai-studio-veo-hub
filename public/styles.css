@@ -1,0 +1,158 @@
+:root {
+  color-scheme: dark;
+  --bg: #0e1014;
+  --panel: #151820;
+  --panel-alt: #1a1f29;
+  --border: #262c3a;
+  --accent: #22d3ee;
+  --accent-soft: rgba(34, 211, 238, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: #e5e7eb;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+.studio-card {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #9ca3af;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+  color: #f3f4f6;
+}
+
+.nav-item.active {
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.16), rgba(34, 211, 238, 0.04));
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #22d3ee;
+}
+
+.glow-btn {
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+}
+
+.ratio-pill {
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #11141b;
+  color: #9ca3af;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ratio-pill.active {
+  border-color: #22d3ee;
+  background: rgba(34, 211, 238, 0.14);
+  color: #22d3ee;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #101319;
+}
+::-webkit-scrollbar-thumb {
+  background: #2b3140;
+  border-radius: 99px;
+}
+
+.glass-badge {
+  background: rgba(8, 10, 15, 0.72);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.scene-card {
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.scene-card:hover {
+  border-color: rgba(34, 211, 238, 0.45);
+}
+
+.scene-video-wrap {
+  position: relative;
+  overflow: hidden;
+  background-color: #05070a;
+}
+
+.take-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  border: 1px solid #262c3a;
+  background: #11141c;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.take-pill:hover {
+  color: #f3f4f6;
+  border-color: #384155;
+}
+
+.take-pill.active {
+  background: rgba(34, 211, 238, 0.18);
+  border-color: rgba(34, 211, 238, 0.55);
+  color: #67e8f9;
+}
+
+.take-pill.approved {
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.density-btn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #9ca3af;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.density-btn:hover {
+  color: #e5e7eb;
+}
+
+.density-btn.active {
+  background: rgba(34, 211, 238, 0.16);
+  border-color: rgba(34, 211, 238, 0.45);
+  color: #22d3ee;
+}

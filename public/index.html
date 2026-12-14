@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Studio Veo Hub — Desktop Studio & MCP</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="h-screen flex overflow-hidden">
+  <!-- Left Sidebar -->
+  <aside class="w-64 shrink-0 bg-[#111319] border-r border-[#232836] flex flex-col justify-between p-4">
+    <div class="space-y-5">
+      <div class="flex items-center gap-3 px-1">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-300 font-bold text-lg">
+          🎬
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-bold text-white tracking-wide truncate">AI STUDIO VEO HUB</div>
+          <div class="text-[11px] text-cyan-400/90 truncate">Zero-CDP Extension + MCP</div>
+        </div>
+      </div>
+
+      <nav class="space-y-1.5">
+        <button id="nav-accounts" onclick="switchView('accounts')" class="nav-item active">
+          <span>👤</span><span>Tài khoản & Quota</span>
+        </button>
+        <button id="nav-projects" onclick="switchView('projects')" class="nav-item">
+          <span>📁</span><span>Dự án & Cảnh</span>
+          <span id="navProjectsBadge" class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#1d222e] text-gray-300">0</span>
+        </button>
+        <button id="nav-generate" onclick="switchView('generate')" class="nav-item">
+          <span>🎬</span><span>Tạo Video (Veo Flow)</span>
+        </button>
+        <button id="nav-library" onclick="switchView('library')" class="nav-item">
+          <span>🎞️</span><span>Thư viện Output</span>
+          <span id="navLibBadge" class="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-[#1d222e] text-gray-300">0</span>
+        </button>
+        <button id="nav-stitcher" onclick="switchView('stitcher')" class="nav-item">
+          <span>✂️</span><span>Ghép Video (Phase 2)</span>
+          <span id="navStitchBadge" class="ml-auto hidden text-[10px] px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300">0</span>
+        </button>
+        <button id="nav-mcp" onclick="switchView('mcp')" class="nav-item">
+          <span>🔌</span><span>MCP & Cài đặt</span>
+        </button>
+      </nav>
+    </div>
+
+    <div class="space-y-2.5 border-t border-[#232836] pt-3 text-xs">
+      <div class="flex items-center justify-between text-gray-400">
+        <span>Chế độ chạy</span>
+        <span id="desktopModeBadge" class="px-2 py-0.5 rounded bg-[#1a1f29] text-gray-300 font-medium">Web Hub</span>
+      </div>
+      <div class="flex items-center justify-between text-gray-400">
+        <span>Live Socket</span>
+        <span id="wsStatusBadge" class="text-emerald-400 font-medium">● Connecting</span>
+      </div>
+      <button onclick="openOutputFolder()" class="w-full py-2 rounded-lg bg-[#1a1f29] hover:bg-[#232938] border border-[#2c3344] text-gray-200 transition text-xs">
+        📂 Mở thư mục Output
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0">
+    <!-- Top Bar -->
+    <header class="h-14 shrink-0 bg-[#12151c] border-b border-[#232836] px-6 flex items-center justify-between gap-4">
+      <div id="viewTitle" class="text-sm font-semibold text-white">Tài khoản Google AI & Quản lý Quota Flow</div>
+
+      <div class="flex items-center gap-2 text-xs overflow-x-auto">
+        <div class="px-2.5 py-1.5 rounded-lg bg-[#181c25] border border-[#272e3d] whitespace-nowrap">
+          ACTIVE: <span id="statActive" class="font-bold text-cyan-400">0</span>/<span id="statTotal" class="text-gray-400">0</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[#181c25] border border-[#272e3d] whitespace-nowrap">
+          Tổng Tín Dụng: <span id="statCredits" class="font-bold text-amber-300">0</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[#181c25] border border-[#272e3d] whitespace-nowrap">
+          EXT: <span id="statExt" class="font-bold text-emerald-400">0</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[#181c25] border border-[#272e3d] whitespace-nowrap">
+          Render: <span id="statJobs" class="font-bold text-blue-400">0</span>
+        </div>
+        <div class="px-2.5 py-1.5 rounded-lg bg-[#181c25] border border-[#272e3d] whitespace-nowrap">
+          Warm: <span id="statWarm" class="font-bold text-amber-400">0</span>
+        </div>
+        <button onclick="closeAllWorkers()" class="px-2.5 py-1.5 rounded-lg bg-[#1c212c] hover:bg-[#262d3c] border border-[#31394b] text-gray-300 transition whitespace-nowrap">
+          Tắt Chrome Ngầm
+        </button>
+      </div>
+    </header>
+
+    <!-- Scrollable Content -->
+    <main class="flex-1 overflow-y-auto p-6 space-y-6">
+      <!-- VIEW 1: ACCOUNTS -->
+      <section id="view-accounts" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs text-gray-400">
+              Mỗi tài khoản Google ACTIVE chạy 1 tiến trình Chromium độc lập (Zero-CDP + Extension MV3). Lưu ý: profile import từ Chrome gốc cần bấm <b>🔑 Đăng Nhập</b> 1 lần trong Chromium.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnCheckAll" onclick="checkAllAccounts()" class="px-3.5 py-2 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-cyan-500/35 text-xs text-cyan-300 font-medium transition">
+              🩺 Kiểm Tra Tất Cả & Quota
+            </button>
+            <button onclick="importAccounts('tts')" class="px-3.5 py-2 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+              📥 Import từ TTS Hub
+            </button>
+            <button onclick="importAccounts('donglao')" class="px-3.5 py-2 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+              📥 Import từ DONGLAO
+            </button>
+            <button onclick="addAccount()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold text-xs glow-btn transition">
+              + Thêm Tài Khoản Google
+            </button>
+          </div>
+        </div>
+
+        <div id="accountsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- VIEW 1B: PROJECTS & NUMBERED SCENES -->
+      <section id="view-projects" class="hidden space-y-4">
+        <div class="studio-card p-3.5 space-y-2.5">
+          <!-- Row 1: Project Selector & Core Actions -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+              <select id="projectSelect" onchange="selectProject(this.value)"
+                class="min-w-[220px] flex-1 max-w-sm rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-1.5 text-xs text-white outline-none focus:border-cyan-400">
+                <option value="">-- Chọn Dự án --</option>
+              </select>
+              <span id="projProgressText" class="hidden px-2 py-1 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold">0/0 cảnh</span>
+              <button onclick="openNewProjectModal()" class="px-3 py-1.5 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+                + Mới
+              </button>
+              <button onclick="openImportProjectModal()" class="px-3 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold text-xs glow-btn transition">
+                📥 Import .md / .txt
+              </button>
+            </div>
+            <div id="projectHeaderActions" class="hidden flex flex-wrap items-center gap-1.5">
+              <button onclick="sendProjectApprovedToStitcher()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs font-semibold transition">
+                ✂️ Đưa bản chốt sang Ghép
+              </button>
+              <button id="btnOpenProjFolder" onclick="openActiveProjectFolder()" title="Mở thư mục dự án" class="px-2.5 py-1.5 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+                📂
+              </button>
+              <button onclick="deleteActiveProject()" title="Xóa dự án" class="px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs text-red-400 transition">
+                🗑️
+              </button>
+            </div>
+          </div>
+
+          <!-- Row 2: Run Overrides, Grid Density & Batch Run -->
+          <div id="projectRunToolbar" class="hidden flex flex-wrap items-center gap-2 pt-2 border-t border-[#232836] text-xs">
+            <select id="projRunResOverride" title="Ghi đè độ phân giải khi chạy" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-1.5 text-xs text-white">
+              <option value="">Độ phân giải: Theo cảnh</option>
+              <option value="360p">360p (Test nháp)</option>
+              <option value="720p">720p (HD chuẩn)</option>
+              <option value="1080p">1080p</option>
+            </select>
+            <select id="projRunModelOverride" title="Ghi đè Model khi chạy" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-1.5 text-xs text-white max-w-[170px]">
+              <option value="">Model: Theo cảnh</option>
+            </select>
+            <select id="projVisualMode" onchange="updateProjectVisualMode(this.value)" title="Chế độ tối ưu Prompt hình ảnh" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-1.5 text-xs text-cyan-200 max-w-[190px]">
+              <option value="visual_locked">Prompt: Khóa hình ảnh</option>
+              <option value="clean_t2v">Prompt: Sạch T2V</option>
+              <option value="raw">Prompt: Nguyên bản</option>
+            </select>
+            <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#0f1218] border border-[#2a3140]">
+              <span class="text-gray-400 text-[11px]">Luồng: <b id="projConcurrencyLabel" class="text-cyan-400">2</b></span>
+              <input id="projRunConcurrency" type="range" min="1" max="8" value="2"
+                oninput="document.getElementById('projConcurrencyLabel').textContent = this.value"
+                class="w-16 accent-cyan-400" />
+            </div>
+
+            <div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0f1218] border border-[#2a3140]" title="Kích thước lưới hiển thị">
+              <button type="button" id="projDensity-compact" onclick="setGridDensity('compact')" class="density-btn">Gọn</button>
+              <button type="button" id="projDensity-normal" onclick="setGridDensity('normal')" class="density-btn active">Vừa</button>
+              <button type="button" id="projDensity-large" onclick="setGridDensity('large')" class="density-btn">Lớn</button>
+            </div>
+
+            <div class="ml-auto flex items-center gap-2">
+              <button onclick="openSceneModal()" class="py-1.5 px-3 rounded-lg bg-[#1d222e] hover:bg-[#272f40] border border-[#2e3647] text-gray-200 font-medium transition">
+                + Thêm Cảnh
+              </button>
+              <button id="btnRunProjectIncomplete" onclick="runActiveProject(true)" class="py-1.5 px-3.5 rounded-lg bg-blue-500 hover:bg-blue-400 text-white font-semibold transition">
+                ⚡ Chạy chưa xong
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="projectsEmptyState" class="studio-card p-10 text-center space-y-3">
+          <div class="text-base font-semibold text-white">Chưa có dự án phim nào</div>
+          <p class="text-xs text-gray-400 max-w-xl mx-auto">
+            Import trực tiếp file <code class="text-cyan-300">phase4.md</code> hoặc <code class="text-cyan-300">EP003-Flow.txt</code> để tự động tách toàn bộ cảnh (<code class="text-cyan-300">S01</code>, <code class="text-cyan-300">S02</code>, ...), giữ đúng thời lượng, tỉ lệ và xuất MP4 vào thư mục riêng cho từng tập.
+          </p>
+          <div class="pt-1 flex justify-center gap-2">
+            <button onclick="openImportProjectModal()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold text-xs">
+              📥 Import Kịch Bản Ngay
+            </button>
+            <button onclick="openNewProjectModal()" class="px-4 py-2 rounded-lg bg-[#1d222e] hover:bg-[#262d3c] text-gray-200 text-xs">
+              + Tạo Dự Án Trống
+            </button>
+          </div>
+        </div>
+
+        <div id="projectDetailContainer" class="hidden space-y-3">
+          <!-- Collapsible Visual Bible / Project Assets Strip -->
+          <div id="visualBiblePanel" class="studio-card overflow-hidden">
+            <div class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 bg-[#131720]">
+              <button type="button" onclick="toggleVisualBible()" class="flex items-center gap-2 text-xs font-semibold text-white hover:text-cyan-300 transition">
+                <span id="visualBibleChevron">▸</span>
+                <span>🎭 Nhân vật & Bối cảnh (Visual Bible)</span>
+                <span id="visualBibleCount" class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[10px]">0/0 có ảnh</span>
+              </button>
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <button onclick="autoExtractProjectAssets()" class="px-2.5 py-1 rounded-md bg-[#1c2230] hover:bg-[#272f42] border border-[#2e3647] text-gray-200 transition">
+                  ✨ Tự trích từ kịch bản
+                </button>
+                <button onclick="openAssetModal()" class="px-2.5 py-1 rounded-md bg-[#1c2230] hover:bg-[#272f42] border border-[#2e3647] text-gray-200 transition">
+                  + Asset
+                </button>
+                <button id="btnGenMissingAssets" onclick="generateMissingAssets()" class="px-2.5 py-1 rounded-md bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-semibold transition">
+                  🎨 Tạo ảnh thiếu (Flow)
+                </button>
+              </div>
+            </div>
+            <div id="visualBibleBody" class="hidden p-3 border-t border-[#222836]">
+              <div id="visualBibleStrip" class="flex gap-2.5 overflow-x-auto pb-1"></div>
+            </div>
+          </div>
+          <input id="assetUploadFileInput" type="file" accept="image/*" class="hidden" onchange="handleAssetFilePicked(event)" />
+
+          <div id="projectScenesList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: GENERATE VIDEO -->
+      <section id="view-generate" class="hidden space-y-6">
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <!-- Single Text-to-Video -->
+          <div class="studio-card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white">🎬 Text-to-Video Đơn (Google Flow)</h2>
+              <span class="text-[11px] text-cyan-400">Đồng bộ giao diện Flow hiện hành</span>
+            </div>
+
+            <textarea id="singlePrompt" rows="4"
+              placeholder="Mô tả cảnh quay chi tiết (góc máy, ánh sáng, chuyển động, âm thanh)...&#10;VD: Cinematic drone shot gliding over misty Vietnamese limestone mountains at golden sunrise, warm volumetric rays, 4k film grain."
+              class="w-full rounded-xl bg-[#0f1218] border border-[#2a3140] focus:border-cyan-400 outline-none p-3 text-sm text-white"></textarea>
+
+            <!-- Submode + Aspect Ratio -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1.5">
+                <label class="block text-xs text-gray-400">Chế độ Video</label>
+                <div class="flex gap-1.5">
+                  <button type="button" id="subModeBtn-frames" onclick="selectSubMode('frames')" class="ratio-pill active flex-1 text-xs">
+                    Khung hình
+                  </button>
+                  <button type="button" id="subModeBtn-ingredients" onclick="selectSubMode('ingredients')" class="ratio-pill flex-1 text-xs">
+                    Thành phần
+                  </button>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs text-gray-400">Tỉ lệ khung hình</label>
+                <div class="flex gap-1.5">
+                  <button type="button" id="ratioBtn-16-9" onclick="selectAspectRatio('16:9')" class="ratio-pill active flex-1 text-xs">
+                    16:9
+                  </button>
+                  <button type="button" id="ratioBtn-9-16" onclick="selectAspectRatio('9:16')" class="ratio-pill flex-1 text-xs">
+                    9:16
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Model + Account -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Model Google Flow</label>
+                <select id="singleModel" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Tài khoản thực thi</label>
+                <select id="singleAccount" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white">
+                  <option value="">Tự động xoay tua (Round-Robin)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Optional Project & Scene Numbering -->
+            <div class="grid grid-cols-3 gap-3">
+              <div class="col-span-2">
+                <label class="block text-xs text-gray-400 mb-1">Lưu vào Dự án (tùy chọn)</label>
+                <select id="singleProject" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white">
+                  <option value="">Không gắn dự án (Video lẻ)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Số cảnh (S01..)</label>
+                <input id="singleSceneNumber" type="number" min="1" max="999" placeholder="vd: 1"
+                  class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white" />
+              </div>
+            </div>
+
+            <!-- Resolution + Duration + Outputs Count -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div class="space-y-1.5">
+                <label class="block text-xs text-gray-400">Độ phân giải</label>
+                <div class="flex gap-1">
+                  <button type="button" id="resBtn-360p" onclick="selectResolution('360p')" class="ratio-pill active flex-1 !px-2 text-xs">360p</button>
+                  <button type="button" id="resBtn-720p" onclick="selectResolution('720p')" class="ratio-pill flex-1 !px-2 text-xs">720p</button>
+                  <button type="button" id="resBtn-1080p" onclick="selectResolution('1080p')" class="ratio-pill flex-1 !px-2 text-xs">1080p</button>
+                </div>
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs text-gray-400">
+                  Độ dài: <span id="singleDurationLabel" class="text-cyan-300 font-bold">8 giây</span>
+                </label>
+                <input id="singleDuration" type="range" min="3" max="10" step="1" value="5"
+                  oninput="document.getElementById('singleDurationLabel').textContent = this.value + ' giây'"
+                  class="w-full accent-cyan-400 mt-2" />
+              </div>
+              <div class="space-y-1.5">
+                <label class="block text-xs text-gray-400">Số lượng đầu ra</label>
+                <div class="flex gap-1">
+                  <button type="button" id="countBtn-1" onclick="selectOutputsCount(1)" class="ratio-pill active flex-1 !px-2 text-xs">x1</button>
+                  <button type="button" id="countBtn-2" onclick="selectOutputsCount(2)" class="ratio-pill flex-1 !px-2 text-xs">x2</button>
+                  <button type="button" id="countBtn-3" onclick="selectOutputsCount(3)" class="ratio-pill flex-1 !px-2 text-xs">x3</button>
+                  <button type="button" id="countBtn-4" onclick="selectOutputsCount(4)" class="ratio-pill flex-1 !px-2 text-xs">x4</button>
+                </div>
+              </div>
+            </div>
+
+            <button id="btnSingleRun" onclick="runSingleVeo()" class="w-full py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold text-sm glow-btn transition">
+              🚀 Tạo Video Veo
+            </button>
+
+            <!-- Live Real-Time Progress & Result Card -->
+            <div id="singleResult" class="hidden rounded-xl bg-[#0f1218] border border-[#262d3b] p-4 space-y-3 text-xs"></div>
+          </div>
+
+          <!-- Batch Parallel Scenes -->
+          <div class="studio-card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-white">⚡ Tạo Batch Nhiều Cảnh Song Song</h2>
+              <span class="text-[11px] text-blue-400">Mỗi dòng = 1 job song song</span>
+            </div>
+
+            <textarea id="batchPrompts" rows="4"
+              placeholder="Cảnh 1: Wide shot of a cyberpunk street market in rain, neon reflections...&#10;Cảnh 2: Close-up of a futuristic wristwatch glowing cyan in slow motion...&#10;Cảnh 3: Aerial view of ocean waves crashing against volcanic cliffs..."
+              class="w-full rounded-xl bg-[#0f1218] border border-[#2a3140] focus:border-cyan-400 outline-none p-3 text-sm text-white"></textarea>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Tỉ lệ</label>
+                <select id="batchRatio" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-2 text-xs text-white">
+                  <option value="16:9">16:9 Ngang</option>
+                  <option value="9:16">9:16 Dọc</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Model</label>
+                <select id="batchModel" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-2 text-xs text-white"></select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">Độ phân giải</label>
+                <select id="batchResolution" class="w-full rounded-lg bg-[#0f1218] border border-[#2a3140] px-2.5 py-2 text-xs text-white">
+                  <option value="360p">360p (Tiết kiệm)</option>
+                  <option value="720p">720p (HD)</option>
+                  <option value="1080p">1080p</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs text-gray-400 mb-1">
+                  Luồng: <span id="concurrencyLabel" class="text-cyan-400 font-bold">2</span>
+                </label>
+                <input id="batchConcurrency" type="range" min="1" max="8" value="2"
+                  oninput="document.getElementById('concurrencyLabel').textContent = this.value"
+                  class="w-full accent-cyan-400 mt-2" />
+              </div>
+            </div>
+
+            <button id="btnBatchRun" onclick="runBatchVeo()" class="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-semibold text-sm transition">
+              ⚡ Đưa Hàng Loạt Vào Hàng Đợi Song Song
+            </button>
+
+            <div class="rounded-xl bg-[#0f1218] border border-[#262d3b] p-3 text-xs text-gray-400">
+              💡 Tiến độ từng cảnh (0% → 100%) được cập nhật realtime ở bảng bên dưới qua WebSocket. Video hoàn tất tự động lưu vào <b>Thư viện Output</b>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Jobs -->
+        <div class="studio-card p-5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-semibold text-white">📋 Hàng đợi & Tiến độ Render Live</h3>
+            <div class="flex items-center gap-3">
+              <button onclick="clearFinishedJobs('failed')" class="text-xs text-gray-400 hover:text-amber-300">🧹 Dọn job lỗi</button>
+              <button onclick="refreshJobs()" class="text-xs text-cyan-400 hover:underline">Làm mới</button>
+            </div>
+          </div>
+          <div id="jobsList" class="space-y-2.5 text-xs"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: OUTPUT LIBRARY -->
+      <section id="view-library" class="hidden space-y-5">
+        <div class="studio-card p-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 flex-1 min-w-[260px]">
+            <input id="libSearch" type="text" placeholder="Tìm theo prompt, mã S01, tên cảnh, file..."
+              oninput="renderLibraryFiltered()"
+              class="flex-1 min-w-[180px] rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white outline-none focus:border-cyan-400" />
+            <select id="libFilterProject" onchange="renderLibraryFiltered()" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white max-w-[210px]">
+              <option value="all">Tất cả dự án</option>
+              <option value="none">Video lẻ (ngoài dự án)</option>
+            </select>
+            <select id="libFilterRatio" onchange="renderLibraryFiltered()" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white">
+              <option value="all">Tất cả tỉ lệ</option>
+              <option value="16:9">16:9 Ngang</option>
+              <option value="9:16">9:16 Dọc</option>
+            </select>
+            <select id="libSortBy" onchange="renderLibraryFiltered()" class="rounded-lg bg-[#0f1218] border border-[#2a3140] px-3 py-2 text-xs text-white">
+              <option value="newest">Mới nhất trước</option>
+              <option value="scene_asc">Thứ tự cảnh (S01 → S99)</option>
+            </select>
+            <label class="flex items-center gap-1.5 text-xs text-gray-300 cursor-pointer px-2">
+              <input id="libFilterFav" type="checkbox" onchange="renderLibraryFiltered()" class="accent-cyan-400" />
+              <span>Yêu thích</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-0.5 p-0.5 rounded-lg bg-[#0f1218] border border-[#2a3140]" title="Kích thước lưới hiển thị">
+              <button type="button" id="libDensity-compact" onclick="setGridDensity('compact')" class="density-btn">Gọn</button>
+              <button type="button" id="libDensity-normal" onclick="setGridDensity('normal')" class="density-btn active">Vừa</button>
+              <button type="button" id="libDensity-large" onclick="setGridDensity('large')" class="density-btn">Lớn</button>
+            </div>
+            <button id="btnSendToStitcher" onclick="switchView('stitcher')" class="hidden px-3.5 py-2 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-xs font-semibold">
+              ✂️ Chuẩn bị ghép (<span id="selectedCount">0</span> clip)
+            </button>
+            <button onclick="syncLibrary()" class="px-3.5 py-2 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+              🔄 Đồng bộ thư mục
+            </button>
+            <button onclick="openOutputFolder()" class="px-3.5 py-2 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-xs text-gray-200 transition">
+              📂 Mở Explorer
+            </button>
+          </div>
+        </div>
+
+        <div id="libraryGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+      </section>
+
+      <!-- VIEW 4: VIDEO STITCHER (PHASE 2) -->
+      <section id="view-stitcher" class="hidden space-y-5">
+        <div class="studio-card p-6 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">✂️ Trình Ghép Video & Âm Thanh (Phase 2 — FFmpeg Studio)</h2>
+              <p class="text-xs text-gray-400 mt-1">
+                Kiến trúc Electron đã sẵn sàng cho module FFmpeg Timeline Stitcher để nối các clip từ Thư viện Output và ghép giọng đọc TTS.
+              </p>
+            </div>
+            <span class="px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold">
+              Sẵn sàng cho Phase 2
+            </span>
+          </div>
+
+          <div id="stitchSelectedList" class="rounded-xl bg-[#0f1218] border border-[#262d3b] p-4 text-xs text-gray-400">
+            Chưa chọn clip nào từ Thư viện Output. Hãy tick chọn các clip ở tab <b>Thư viện Output</b> để xem danh sách chuẩn bị ghép tại đây.
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2 text-xs">
+            <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-1.5">
+              <div class="font-semibold text-cyan-300">1. Nối Clip & Chuyển Cảnh</div>
+              <p class="text-gray-400">Sắp xếp thứ tự scene, cắt trim đầu/cuối từng clip MP4 và xuất phim hoàn chỉnh 1080p.</p>
+            </div>
+            <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-1.5">
+              <div class="font-semibold text-cyan-300">2. Ghép Giọng Đọc TTS</div>
+              <p class="text-gray-400">Nhập trực tiếp file <code>.wav</code> từ <code>ai-studio-tts</code> để lồng tiếng & tự khớp độ dài cảnh.</p>
+            </div>
+            <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-1.5">
+              <div class="font-semibold text-cyan-300">3. MCP Tự Động Dựng Phim</div>
+              <p class="text-gray-400">Bổ sung MCP tool <code>veo_stitch_videos</code> để Antigravity tự tạo nhiều cảnh rồi ghép thành 1 video hoàn chỉnh.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: MCP & SETTINGS -->
+      <section id="view-mcp" class="hidden space-y-6">
+        <div class="studio-card p-6 space-y-4">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-white">🔌 Kết nối Antigravity (MCP Server: ai-studio-veo)</h2>
+              <p class="text-xs text-gray-400 mt-1">
+                Hoạt động cả khi app Electron đang mở (dùng chung Chrome Keep-Warm + cập nhật realtime vào Thư viện Output) lẫn khi app đang tắt (tự chạy Embedded Hub).
+              </p>
+            </div>
+            <button onclick="copyMcpConfig()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold text-xs transition">
+              📋 Copy JSON Cấu Hình
+            </button>
+          </div>
+
+          <pre id="mcpConfigBlock" class="rounded-xl bg-[#0b0d12] border border-[#252b38] p-4 text-xs text-cyan-300 overflow-x-auto"></pre>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-2">
+              <h3 class="text-sm font-semibold text-white">🛠️ 10 MCP Tools cho AI Agent</h3>
+              <ul class="text-gray-300 space-y-1 list-disc list-inside">
+                <li><code class="text-cyan-300">veo_import_project</code> — Import <code class="text-gray-400">phase4.md</code> / <code class="text-gray-400">Flow.txt</code> thành dự án & Visual Bible.</li>
+                <li><code class="text-cyan-300">veo_manage_project_assets</code> — Quản lý & tạo ảnh mẫu nhân vật/bối cảnh (<code class="text-gray-400">Nano Banana</code>).</li>
+                <li><code class="text-cyan-300">veo_update_scene_visuals</code> — Gán ảnh <code class="text-gray-400">Thành phần</code> & nối <code class="text-gray-400">Start Frame</code> cho từng cảnh.</li>
+                <li><code class="text-cyan-300">veo_project_status</code> — Kiểm tra tiến độ từng cảnh S01..S22 & đường dẫn bản chốt.</li>
+                <li><code class="text-cyan-300">veo_run_project</code> — Render song song & DAG nối frame cho cả dự án.</li>
+                <li><code class="text-cyan-300">veo_generate</code> — Tạo video MP4 (hỗ trợ gắn <code class="text-gray-400">project_id</code>, <code class="text-gray-400">scene_number</code>).</li>
+                <li><code class="text-cyan-300">veo_submit_batch</code> — Đẩy nhiều scene song song đa tài khoản.</li>
+                <li><code class="text-cyan-300">veo_job_status</code> — Kiểm tra tiến độ % & lấy đường dẫn MP4.</li>
+                <li><code class="text-cyan-300">veo_list_accounts</code> — Xem tài khoản, Extension & credits Flow.</li>
+                <li><code class="text-cyan-300">veo_list_models</code> — Danh sách model, độ phân giải & tỉ lệ hỗ trợ.</li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-3">
+              <h3 class="text-sm font-semibold text-white">⚙️ Cài đặt Studio</h3>
+              <div class="space-y-2.5">
+                <div>
+                  <label class="block text-gray-400 mb-1">Thư mục lưu Output MP4</label>
+                  <div class="flex gap-2">
+                    <input id="setOutputDir" type="text" class="flex-1 rounded-lg bg-[#0b0d12] border border-[#2a3140] px-3 py-1.5 text-xs text-white" />
+                    <button id="btnPickOutputDir" onclick="pickOutputFolder()" class="px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272e3d] text-gray-200">
+                      Chọn...
+                    </button>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-gray-400 mb-1">Engine trình duyệt mặc định</label>
+                    <select id="setBrowserEngine" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-xs text-white">
+                      <option value="chromium">Chromium (Tự nạp Extension)</option>
+                      <option value="chrome">Google Chrome (Cài tay 1 lần)</option>
+                    </select>
+                  </div>
+                  <div class="flex items-end pb-1">
+                    <label class="flex items-center gap-2 cursor-pointer text-gray-300">
+                      <input id="setMinimizeToTray" type="checkbox" class="accent-cyan-400" />
+                      <span>Đóng cửa sổ thu về Tray (giữ MCP)</span>
+                    </label>
+                  </div>
+                </div>
+                <button onclick="saveAppSettings()" class="px-4 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 font-semibold">
+                  💾 Lưu Cài Đặt
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Inspect Modal -->
+  <div id="inspectModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-3xl w-full max-h-[85vh] flex flex-col p-5 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">🔍 Google Flow DOM & Network Diagnostics</h3>
+        <button onclick="closeInspectModal()" class="text-xs px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <pre id="inspectOutput" class="flex-1 overflow-auto rounded-xl bg-[#0b0d12] border border-[#252b38] p-4 text-xs text-cyan-200"></pre>
+    </div>
+  </div>
+
+  <!-- New Project Modal -->
+  <div id="newProjectModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-lg w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">📁 Tạo Dự Án Mới</h3>
+        <button onclick="closeNewProjectModal()" class="px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-gray-400 mb-1">Mã tập / Code</label>
+          <input id="newProjCode" type="text" placeholder="EP004" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-3 py-2 text-white" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-gray-400 mb-1">Tên dự án</label>
+          <input id="newProjName" type="text" placeholder="The Daughter She Forgot" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-3 py-2 text-white" />
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3">
+        <div>
+          <label class="block text-gray-400 mb-1">Model mặc định</label>
+          <select id="newProjModel" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-2 text-white"></select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Tỉ lệ mặc định</label>
+          <select id="newProjRatio" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-2 text-white">
+            <option value="9:16">9:16 Dọc</option>
+            <option value="16:9">16:9 Ngang</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Độ phân giải</label>
+          <select id="newProjRes" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-2 text-white">
+            <option value="360p">360p (Tiết kiệm)</option>
+            <option value="720p">720p (HD)</option>
+            <option value="1080p">1080p</option>
+          </select>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeNewProjectModal()" class="px-4 py-2 rounded-lg bg-[#1d222e] text-gray-300">Hủy</button>
+        <button onclick="submitNewProject()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold">Tạo Dự Án</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Import Script Project Modal -->
+  <div id="importProjectModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-3xl w-full max-h-[90vh] flex flex-col p-5 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">📥 Import Kịch Bản Thành Dự Án (phase4.md / EP003-Flow.txt)</h3>
+        <button onclick="closeImportProjectModal()" class="px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <input id="importScriptFile" type="file" accept=".md,.txt,.json" onchange="handleImportFileSelected(event)"
+          class="text-xs text-gray-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-cyan-500/20 file:text-cyan-300 hover:file:bg-cyan-500/30 cursor-pointer" />
+        <button onclick="previewImportedScript()" class="px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] text-cyan-300">
+          🔍 Phân tích kịch bản
+        </button>
+      </div>
+      <textarea id="importScriptContent" rows="6" oninput="scheduleImportPreview()"
+        placeholder="Chọn file phase4.md / EP003-Flow.txt ở trên hoặc dán nội dung kịch bản vào đây..."
+        class="w-full rounded-xl bg-[#0b0d12] border border-[#2a3140] p-3 text-xs text-gray-200 font-mono outline-none focus:border-cyan-400"></textarea>
+
+      <div id="importPreviewBox" class="hidden rounded-xl bg-[#0f131c] border border-cyan-500/30 p-3 space-y-1 text-gray-300"></div>
+
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+        <div>
+          <label class="block text-gray-400 mb-1">Mã tập</label>
+          <input id="importCode" type="text" placeholder="EP003" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-gray-400 mb-1">Tên dự án</label>
+          <input id="importName" type="text" placeholder="The Daughter She Forgot" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Tỉ lệ mặc định</label>
+          <select id="importRatio" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="9:16">9:16</option>
+            <option value="16:9">16:9</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Độ phân giải</label>
+          <select id="importRes" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="360p">360p</option>
+            <option value="720p">720p</option>
+            <option value="1080p">1080p</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-[#232836]">
+        <button onclick="closeImportProjectModal()" class="px-4 py-2 rounded-lg bg-[#1d222e] text-gray-300">Hủy</button>
+        <button id="btnConfirmImport" onclick="submitImportProject()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold">
+          ✅ Tạo Dự Án Theo Kịch Bản
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Scene Modal -->
+  <div id="sceneEditModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-2xl w-full max-h-[90vh] flex flex-col p-5 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 id="sceneModalTitle" class="text-sm font-semibold text-white">✏️ Chỉnh Sửa Cảnh</h3>
+        <button onclick="closeSceneModal()" class="px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <input id="sceneEditId" type="hidden" />
+      <div class="grid grid-cols-4 gap-2.5">
+        <div>
+          <label class="block text-gray-400 mb-1">Số cảnh</label>
+          <input id="sceneEditNumber" type="number" min="1" max="999" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+        </div>
+        <div class="col-span-3">
+          <label class="block text-gray-400 mb-1">Tiêu đề cảnh</label>
+          <input id="sceneEditTitle" type="text" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+        </div>
+      </div>
+      <div class="grid grid-cols-4 gap-2.5">
+        <div>
+          <label class="block text-gray-400 mb-1">Thời lượng (3-10s)</label>
+          <input id="sceneEditDuration" type="number" min="3" max="10" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Độ phân giải</label>
+          <select id="sceneEditRes" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="">Theo dự án</option>
+            <option value="360p">360p</option>
+            <option value="720p">720p</option>
+            <option value="1080p">1080p</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Tỉ lệ</label>
+          <select id="sceneEditRatio" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="">Theo dự án</option>
+            <option value="9:16">9:16</option>
+            <option value="16:9">16:9</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Model</label>
+          <select id="sceneEditModel" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="">Theo dự án</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-gray-400 mb-1">Ảnh Thành phần tham chiếu (tối đa 3)</label>
+          <div id="sceneRefPicker" class="flex flex-wrap gap-1.5 p-2 rounded-lg bg-[#0b0d12] border border-[#2a3140] max-h-24 overflow-y-auto"></div>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Nối Frame cuối từ cảnh (Start Frame FFmpeg)</label>
+          <select id="sceneContinuityFrom" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-2 text-white">
+            <option value="">Không nối frame (Dùng Thành phần / T2V)</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <label class="block text-gray-400">Prompt cảnh quay (gốc)</label>
+          <button type="button" onclick="previewSceneCompiledPrompt()" class="text-[11px] text-cyan-300 hover:underline">
+            👁️ Xem Prompt thực tế gửi Flow
+          </button>
+        </div>
+        <textarea id="sceneEditPrompt" rows="6" class="w-full rounded-xl bg-[#0b0d12] border border-[#2a3140] p-3 text-xs text-gray-100 outline-none focus:border-cyan-400"></textarea>
+        <div id="sceneCompiledPreview" class="hidden mt-2 rounded-xl bg-[#0f141e] border border-cyan-500/35 p-2.5 text-[11px] text-cyan-100 max-h-32 overflow-auto whitespace-pre-wrap"></div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSceneModal()" class="px-4 py-2 rounded-lg bg-[#1d222e] text-gray-300">Hủy</button>
+        <button onclick="saveSceneModal()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold">💾 Lưu Cảnh</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Visual Asset Modal -->
+  <div id="assetEditModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-lg w-full p-5 space-y-3 text-xs">
+      <div class="flex items-center justify-between">
+        <h3 id="assetModalTitle" class="text-sm font-semibold text-white">🎭 Thêm / Sửa Asset Hình Ảnh</h3>
+        <button onclick="closeAssetModal()" class="px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <input id="assetEditMode" type="hidden" value="create" />
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-gray-400 mb-1">Mã Asset</label>
+          <input id="assetEditId" type="text" placeholder="F1, P3, LOC_OFFICE" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white uppercase" />
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Loại</label>
+          <select id="assetEditKind" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="character">Nhân vật</option>
+            <option value="prop">Đạo cụ</option>
+            <option value="location">Bối cảnh</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Kế thừa mặt từ</label>
+          <select id="assetEditBaseId" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white">
+            <option value="">Không kế thừa</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-gray-400 mb-1">Tên hiển thị</label>
+        <input id="assetEditName" type="text" placeholder="Fiona" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+      </div>
+      <div>
+        <label class="block text-gray-400 mb-1">Neo ngắn (shortAnchor dùng khi tối ưu prompt)</label>
+        <input id="assetEditAnchor" type="text" placeholder="fig woman, dusky violet skin, green leaf over left ear, sage blouse" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] px-2.5 py-1.5 text-white" />
+      </div>
+      <div>
+        <label class="block text-gray-400 mb-1">Prompt tạo ảnh mẫu (Nano Banana)</label>
+        <textarea id="assetEditPrompt" rows="4" class="w-full rounded-xl bg-[#0b0d12] border border-[#2a3140] p-2.5 text-xs text-gray-100 outline-none focus:border-cyan-400"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeAssetModal()" class="px-4 py-2 rounded-lg bg-[#1d222e] text-gray-300">Hủy</button>
+        <button onclick="saveAssetModal()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold">💾 Lưu Asset</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Video Lightbox Modal -->
+  <div id="videoLightboxModal" class="fixed inset-0 z-50 hidden bg-black/90 flex flex-col p-4 md:p-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10 text-xs">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="lightboxShotBadge" class="px-2 py-0.5 rounded bg-cyan-500/25 border border-cyan-400/50 text-cyan-300 font-bold">S01</span>
+        <span id="lightboxTitle" class="text-sm font-semibold text-white truncate">Scene Title</span>
+        <span id="lightboxMeta" class="text-gray-400 hidden sm:inline">4.0s • 360x640</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="lightboxTakesBar" class="flex items-center gap-1"></div>
+        <button id="lightboxApproveBtn" onclick="lightboxApproveCurrent()" class="hidden px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] text-gray-200 font-medium">
+          ☆ Chốt Take
+        </button>
+        <button id="lightboxEditPromptBtn" onclick="lightboxOpenPromptEditor()" class="hidden px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] text-gray-200">
+          ✏️ Sửa prompt
+        </button>
+        <button onclick="lightboxTogglePrompt()" id="lightboxPromptToggleBtn" class="px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] text-gray-300">
+          📝 Prompt
+        </button>
+        <button onclick="lightboxShowInExplorer()" class="px-3 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] text-gray-200">
+          📂 Explorer
+        </button>
+        <button onclick="closeVideoLightbox()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">
+          ✕ Đóng
+        </button>
+      </div>
+    </div>
+
+    <div class="flex-1 min-h-0 flex items-center justify-between gap-3 py-3">
+      <button onclick="stepLightbox(-1)" id="lightboxPrevBtn" class="px-3 py-6 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white text-sm font-bold transition shrink-0">
+        ←
+      </button>
+      <div class="flex-1 h-full flex flex-col items-center justify-center min-w-0 gap-2">
+        <video id="lightboxVideo" controls autoplay playsinline class="max-h-[75vh] max-w-full rounded-xl bg-black shadow-2xl"></video>
+        <div id="lightboxPromptBox" class="hidden w-full max-w-3xl max-h-28 overflow-auto rounded-xl bg-[#11141c] border border-[#2a3140] p-3 text-[11px] text-gray-300"></div>
+      </div>
+      <button onclick="stepLightbox(1)" id="lightboxNextBtn" class="px-3 py-6 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white text-sm font-bold transition shrink-0">
+        →
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-xl bg-[#181c25] border border-cyan-400/50 text-xs text-white shadow-2xl"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
