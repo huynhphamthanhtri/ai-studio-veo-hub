@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WebSocket } from 'ws';
@@ -28,7 +28,7 @@ const { ProjectStore, buildSceneFilePath, getProjectOutputDir, slugifySafe } = a
 );
 const { ExtensionBridge } = await import('../src/core/extensionBridge.js');
 const { VeoWorkerPool } = await import('../src/core/veoWorkerPool.js');
-const { compareSemver, parseGitHubSlug, checkForUpdates, getLocalAppVersionInfo } = await import(
+const { compareSemver, parseGitHubSlug, checkForUpdates, getLocalAppVersionInfo, applyZipUpdate } = await import(
   '../src/core/updater.js'
 );
 
@@ -656,5 +656,57 @@ describe('AI Studio Veo Hub Core', () => {
     expect(resSame.ok).toBe(true);
     expect(resSame.hasUpdate).toBe(false);
     expect(resSame.source).toBe('github-package');
+  });
+
+  it('applies Zero-Git ZIP update cleanly while preserving node_modules, .git, and bundled_data', async () => {
+    const workDir = mkdtempSync(path.join(tempDataDir, 'zip-upd-'));
+    const targetDir = path.join(workDir, 'target');
+    const srcStage = path.join(workDir, 'stage');
+    const topDir = path.join(srcStage, 'ai-studio-veo-hub-main');
+    const fakeZip = path.join(workDir, 'main.zip');
+
+    mkdirSync(path.join(targetDir, 'node_modules'), { recursive: true });
+    mkdirSync(path.join(targetDir, '.git'), { recursive: true });
+    mkdirSync(path.join(targetDir, 'bundled_data'), { recursive: true });
+    writeFileSync(
+      path.join(targetDir, 'package.json'),
+      JSON.stringify({ name: 'ai-studio-veo-hub', version: '1.0.0' })
+    );
+    writeFileSync(path.join(targetDir, 'node_modules', 'keep.txt'), 'keep-nm');
+    writeFileSync(path.join(targetDir, '.git', 'keep.txt'), 'keep-git');
+    writeFileSync(path.join(targetDir, 'bundled_data', 'keep.txt'), 'keep-data');
+
+    mkdirSync(path.join(topDir, 'public'), { recursive: true });
+    mkdirSync(path.join(topDir, 'node_modules'), { recursive: true });
+    writeFileSync(
+      path.join(topDir, 'package.json'),
+      JSON.stringify({ name: 'ai-studio-veo-hub', version: '1.0.2' })
+    );
+    writeFileSync(path.join(topDir, 'public', 'updated.txt'), 'hello-v1.0.2');
+    writeFileSync(path.join(topDir, 'node_modules', 'keep.txt'), 'should-not-overwrite');
+
+    execFileSync('C:\\Windows\\system32\\tar.exe', ['-a', '-c', '-f', fakeZip, '-C', srcStage, 'ai-studio-veo-hub-main']);
+    const zipBytes = readFileSync(fakeZip);
+
+    const mockFetchZip = (async () =>
+      new Response(zipBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'application/zip' }
+      })) as typeof fetch;
+
+    const applied = await applyZipUpdate(targetDir, {
+      zipUrl: 'https://example.test/refs/heads/main.zip',
+      fetchImpl: mockFetchZip,
+      skipBuild: true
+    });
+
+    expect(applied.ok).toBe(true);
+    expect(applied.method).toBe('github-zip');
+    expect(applied.previousVersion).toBe('1.0.0');
+    expect(applied.updatedVersion).toBe('1.0.2');
+    expect(readFileSync(path.join(targetDir, 'public', 'updated.txt'), 'utf8')).toBe('hello-v1.0.2');
+    expect(readFileSync(path.join(targetDir, 'node_modules', 'keep.txt'), 'utf8')).toBe('keep-nm');
+    expect(readFileSync(path.join(targetDir, '.git', 'keep.txt'), 'utf8')).toBe('keep-git');
+    expect(readFileSync(path.join(targetDir, 'bundled_data', 'keep.txt'), 'utf8')).toBe('keep-data');
   });
 });

@@ -9,6 +9,15 @@ To update an existing installation on Windows:
 
 ---
 
+## [1.0.2] - 2026-12-14
+
+### Fixed & Improved
+- **Cập nhật 1-Click không cần cài Git (`Zero-Git Update`)**:
+  - Nâng cấp `update.bat` tự tìm Git ở các đường dẫn phổ biến; nếu máy người dùng **chưa cài Git** (hoặc thiếu `.git`), script tự động tải gói cập nhật ZIP trực tiếp từ GitHub (`refs/heads/main.zip`), giải nén và ghi đè mã nguồn an toàn (giữ nguyên `.git`, `node_modules`, `bundled_data`, dữ liệu tại `%USERPROFILE%\.aistudio_veo`), sau đó chạy `npm install` và `npm run build`.
+  - Nâng cấp `src/core/updater.ts` (`applyZipUpdate`) và nút **Cập nhật ngay (1-Click)** trong giao diện để tự động fallback sang tải ZIP khi máy không có Git.
+
+---
+
 ## [1.0.1] - 2026-12-14
 
 ### Fixed

@@ -1980,7 +1980,7 @@ function renderUpdateStatus(info) {
       statusText.className = 'text-amber-300 font-medium mt-0.5';
     }
     if (applyBtn) {
-      applyBtn.classList.toggle('hidden', !info.gitAvailable);
+      applyBtn.classList.remove('hidden');
     }
   } else {
     if (navBadge) navBadge.classList.add('hidden');
