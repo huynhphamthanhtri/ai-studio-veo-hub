@@ -1,9 +1,9 @@
 @echo off
 chcp 65001 >nul
 setlocal EnableExtensions
-cd /d "%~dp0"
 
 if /i not "%~1"=="--worker" (
+  cd /d "%~dp0"
   copy /y "%~f0" "%TEMP%\ai-studio-veo-update.bat" >nul
   cmd /c ""%TEMP%\ai-studio-veo-update.bat" --worker"
   if errorlevel 1 (

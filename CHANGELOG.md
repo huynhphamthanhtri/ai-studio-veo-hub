@@ -9,6 +9,13 @@ To update an existing installation on Windows:
 
 ---
 
+## [1.0.4] - 2026-12-14
+
+### Fixed
+- **Sửa thư mục làm việc của `--worker` trong `update.bat`**: Chuyển `cd /d "%~dp0"` vào chỉ chạy ở nhánh ngoài, giữ nguyên `%CD%` là thư mục cài đặt ứng dụng khi `--worker` chạy từ `%TEMP%`.
+
+---
+
 ## [1.0.3] - 2026-12-14
 
 ### Fixed
