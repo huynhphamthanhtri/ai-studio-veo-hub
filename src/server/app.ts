@@ -22,6 +22,7 @@ import {
 import { getProjectAssetsDir, type VisualPromptMode } from '../core/projectStore.js';
 import { compileScenePrompt } from '../core/promptOptimizer.js';
 import { parseProjectScript } from '../core/scriptParser.js';
+import { applyGitUpdate, checkForUpdates, getLocalAppVersionInfo } from '../core/updater.js';
 import { VeoWorkerPool } from '../core/veoWorkerPool.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -205,15 +206,59 @@ export async function startHubServer(options?: {
   });
 
   // --- Health & Metadata ---
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
+    const versionInfo = await getLocalAppVersionInfo(PROJECT_ROOT).catch(() => ({
+      version: '1.0.0',
+      commit: null,
+      branch: null,
+      gitAvailable: false,
+      repositorySlug: 'huynhphamthanhtri/ai-studio-veo-hub'
+    }));
     res.json({
       ok: true,
       service: 'ai-studio-veo-hub',
+      version: versionInfo.version,
+      commit: versionInfo.commit,
+      gitAvailable: versionInfo.gitAvailable,
       port: actualPort,
       pool: pool.getPoolStatus(),
       settings: loadSettings(),
       projectRoot: PROJECT_ROOT
     });
+  });
+
+  // --- App Updates (GitHub Release Check & 1-Click Update) ---
+  app.get('/api/updates/check', async (_req, res) => {
+    try {
+      const result = await checkForUpdates(PROJECT_ROOT);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
+  });
+
+  app.post('/api/updates/apply', async (_req, res) => {
+    try {
+      const status = pool.getPoolStatus();
+      if (status.busyWorkers > 0 || status.activeJobs > 0) {
+        res.status(409).json({
+          ok: false,
+          error: 'Đang có tiến trình render hoạt động. Vui lòng đợi hoàn tất trước khi cập nhật.'
+        });
+        return;
+      }
+      await pool.closeAllWorkers();
+      const applied = await applyGitUpdate(PROJECT_ROOT);
+      res.json(applied);
+    } catch (err) {
+      res.status(400).json({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err)
+      });
+    }
   });
 
   app.get('/api/models', (_req, res) => {

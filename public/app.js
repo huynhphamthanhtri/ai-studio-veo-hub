@@ -149,10 +149,21 @@ function updatePoolStats(pool) {
   document.getElementById('statWarm').textContent = pool.warmWorkers ?? 0;
 }
 
+let latestUpdateInfo = null;
+let updateCheckInFlight = false;
+
 async function loadHealthAndSettings() {
   try {
     const res = await fetch('/api/health');
     const data = await res.json();
+    if (data.version) {
+      const sideVer = document.getElementById('sidebarVersionBtn');
+      if (sideVer) sideVer.textContent = `v${data.version}`;
+      const curVer = document.getElementById('updCurrentVersion');
+      if (curVer) curVer.textContent = `v${data.version}`;
+    }
+    const curCommit = document.getElementById('updCurrentCommit');
+    if (curCommit) curCommit.textContent = data.commit || (data.gitAvailable ? 'local' : 'no-git');
     if (data.projectRoot) {
       projectRoot = data.projectRoot;
       renderMcpConfig();
@@ -280,20 +291,102 @@ async function loadAccounts() {
   sel.value = prev;
 }
 
-async function addAccount() {
-  const label = prompt('Đặt tên gợi nhớ cho tài khoản Google AI:', '');
-  if (label === null) return;
-  const res = await fetch('/api/accounts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ label, openLogin: true })
-  });
-  const data = await res.json();
-  if (data.ok) {
-    showToast('Đã mở Chromium kèm Extension! Hãy đăng nhập Google Flow xong thì đóng cửa sổ trình duyệt.');
-    loadAccounts();
+let textInputResolver = null;
+let textInputRequireNonEmpty = false;
+
+function openTextInputModal({
+  title = 'Nhập thông tin',
+  description = '',
+  label = 'Giá trị',
+  placeholder = '',
+  defaultValue = '',
+  confirmText = 'Xác nhận',
+  requireNonEmpty = false
+} = {}) {
+  const modal = document.getElementById('textInputModal');
+  const titleEl = document.getElementById('textInputModalTitle');
+  const descEl = document.getElementById('textInputModalDesc');
+  const labelEl = document.getElementById('textInputModalLabel');
+  const fieldEl = document.getElementById('textInputModalField');
+  const confirmBtn = document.getElementById('textInputModalConfirmBtn');
+
+  if (typeof textInputResolver === 'function') {
+    const prevResolve = textInputResolver;
+    textInputResolver = null;
+    prevResolve(null);
+  }
+
+  textInputRequireNonEmpty = Boolean(requireNonEmpty);
+  titleEl.textContent = title;
+  if (description) {
+    descEl.textContent = description;
+    descEl.classList.remove('hidden');
   } else {
-    showToast('Lỗi: ' + data.error);
+    descEl.textContent = '';
+    descEl.classList.add('hidden');
+  }
+  labelEl.textContent = label;
+  confirmBtn.textContent = confirmText;
+  fieldEl.placeholder = placeholder;
+  fieldEl.value = defaultValue ?? '';
+  modal.classList.remove('hidden');
+
+  setTimeout(() => {
+    fieldEl.focus();
+    fieldEl.select();
+  }, 20);
+
+  return new Promise((resolve) => {
+    textInputResolver = resolve;
+  });
+}
+
+function closeTextInputModal(value = null) {
+  const modal = document.getElementById('textInputModal');
+  if (modal) modal.classList.add('hidden');
+  const resolve = textInputResolver;
+  textInputResolver = null;
+  if (typeof resolve === 'function') resolve(value);
+}
+
+function confirmTextInputModal() {
+  const fieldEl = document.getElementById('textInputModalField');
+  const val = fieldEl ? fieldEl.value : '';
+  if (textInputRequireNonEmpty && !val.trim()) {
+    showToast('Vui lòng nhập giá trị trước khi xác nhận.');
+    fieldEl?.focus();
+    return;
+  }
+  closeTextInputModal(val);
+}
+
+async function addAccount() {
+  const label = await openTextInputModal({
+    title: '➕ Thêm Tài Khoản Google AI',
+    description: 'Mỗi tài khoản dùng một hồ sơ Chrome độc lập kèm Extension kết nối Google Flow.',
+    label: 'Tên gợi nhớ cho tài khoản (tùy chọn)',
+    placeholder: 'VD: Acc Veo Pro 01 (để trống để tự đặt tên)',
+    defaultValue: '',
+    confirmText: 'Mở Chrome & Đăng Nhập',
+    requireNonEmpty: false
+  });
+  if (label === null) return;
+
+  try {
+    const res = await fetch('/api/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ label: label.trim() || undefined, openLogin: true })
+    });
+    const data = await res.json();
+    if (data.ok) {
+      showToast('Đã mở Chromium kèm Extension! Hãy đăng nhập Google Flow xong thì đóng cửa sổ trình duyệt.');
+      loadAccounts();
+    } else {
+      showToast('Lỗi: ' + (data.error || 'Không thể tạo tài khoản.'));
+    }
+  } catch (err) {
+    showToast('Lỗi kết nối khi thêm tài khoản: ' + (err?.message || err));
   }
 }
 
@@ -1076,6 +1169,18 @@ function lightboxShowInExplorer() {
 }
 
 document.addEventListener('keydown', (ev) => {
+  const inputModal = document.getElementById('textInputModal');
+  if (inputModal && !inputModal.classList.contains('hidden')) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeTextInputModal(null);
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      confirmTextInputModal();
+    }
+    return;
+  }
+
   const modal = document.getElementById('videoLightboxModal');
   if (!modal || modal.classList.contains('hidden')) return;
   if (ev.key === 'Escape') closeVideoLightbox();
@@ -1718,7 +1823,14 @@ async function toggleFavorite(id, favorite) {
 }
 
 async function renameLibraryItem(id, currentTitle) {
-  const next = prompt('Nhập tiêu đề mới cho video:', currentTitle);
+  const next = await openTextInputModal({
+    title: '✏️ Đổi Tên Video',
+    label: 'Tiêu đề mới cho video',
+    placeholder: 'Nhập tên video...',
+    defaultValue: currentTitle || '',
+    confirmText: 'Lưu Tên Mới',
+    requireNonEmpty: true
+  });
   if (!next || !next.trim()) return;
   await fetch(`/api/library/${id}`, {
     method: 'PATCH',
@@ -1806,6 +1918,197 @@ function copyMcpConfig() {
   showToast('Đã copy JSON cấu hình MCP (ai-studio-veo)!');
 }
 
+function renderUpdateStatus(info) {
+  if (!info) return;
+  latestUpdateInfo = info;
+
+  const sideVer = document.getElementById('sidebarVersionBtn');
+  const sideBtn = document.getElementById('btnSidebarCheckUpdate');
+  const navBadge = document.getElementById('navUpdateBadge');
+  const curVer = document.getElementById('updCurrentVersion');
+  const curCommit = document.getElementById('updCurrentCommit');
+  const latVer = document.getElementById('updLatestVersion');
+  const checkedAtEl = document.getElementById('updCheckedAt');
+  const statusText = document.getElementById('updStatusText');
+  const notesBox = document.getElementById('updNotesBox');
+  const applyBtn = document.getElementById('btnApplyUpdate');
+
+  if (info.version) {
+    if (sideVer) sideVer.textContent = `v${info.version}`;
+    if (curVer) curVer.textContent = `v${info.version}`;
+  }
+  if (curCommit) {
+    curCommit.textContent = info.commit || (info.gitAvailable ? 'local' : 'no-git');
+  }
+  if (checkedAtEl && info.checkedAt) {
+    checkedAtEl.textContent = new Date(info.checkedAt).toLocaleTimeString('vi-VN');
+  }
+
+  if (!info.ok) {
+    if (latVer) {
+      latVer.textContent = 'Lỗi kết nối';
+      latVer.className = 'text-sm font-bold text-amber-400 mt-0.5';
+    }
+    if (statusText) {
+      statusText.textContent = `Không kiểm tra được cập nhật: ${info.error || 'Lỗi mạng'}`;
+      statusText.className = 'text-amber-300 mt-0.5';
+    }
+    if (navBadge) navBadge.classList.add('hidden');
+    if (applyBtn) applyBtn.classList.add('hidden');
+    return;
+  }
+
+  if (latVer) {
+    latVer.textContent = info.latestVersion ? `v${info.latestVersion}` : '—';
+    latVer.className = info.hasUpdate
+      ? 'text-sm font-bold text-amber-300 mt-0.5'
+      : 'text-sm font-bold text-emerald-400 mt-0.5';
+  }
+
+  if (info.hasUpdate) {
+    if (navBadge) {
+      navBadge.textContent = `v${info.latestVersion}`;
+      navBadge.classList.remove('hidden');
+    }
+    if (sideBtn) {
+      sideBtn.textContent = `⬆ Có bản mới v${info.latestVersion}`;
+      sideBtn.className =
+        'w-full py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-semibold transition text-[11px]';
+    }
+    if (statusText) {
+      statusText.textContent = `🎉 Có bản cập nhật mới: v${info.latestVersion} (đang dùng v${info.version}).`;
+      statusText.className = 'text-amber-300 font-medium mt-0.5';
+    }
+    if (applyBtn) {
+      applyBtn.classList.toggle('hidden', !info.gitAvailable);
+    }
+  } else {
+    if (navBadge) navBadge.classList.add('hidden');
+    if (sideBtn) {
+      sideBtn.textContent = '🔄 Kiểm tra cập nhật';
+      sideBtn.className =
+        'w-full py-1.5 rounded-lg bg-[#161a24] hover:bg-[#202636] border border-[#2a3142] text-gray-300 transition text-[11px]';
+    }
+    if (statusText) {
+      statusText.textContent = `✅ Bạn đang dùng phiên bản mới nhất (v${info.version}).`;
+      statusText.className = 'text-emerald-400 mt-0.5';
+    }
+    if (applyBtn) applyBtn.classList.add('hidden');
+  }
+
+  if (notesBox) {
+    if (info.releaseNotes) {
+      notesBox.textContent = info.releaseNotes;
+      notesBox.classList.remove('hidden');
+    } else {
+      notesBox.textContent = '';
+      notesBox.classList.add('hidden');
+    }
+  }
+}
+
+async function checkAppUpdates(manual = false) {
+  if (updateCheckInFlight) return;
+  updateCheckInFlight = true;
+  const btn = document.getElementById('btnCheckUpdates');
+  const prevText = btn ? btn.textContent : '';
+  if (btn && manual) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang kiểm tra...';
+  }
+  try {
+    const res = await fetch('/api/updates/check');
+    const data = await res.json();
+    renderUpdateStatus(data);
+    if (manual) {
+      if (!data.ok) {
+        showToast('Không kiểm tra được cập nhật: ' + (data.error || 'Lỗi mạng'));
+      } else if (data.hasUpdate) {
+        showToast(`Có bản cập nhật mới v${data.latestVersion}!`);
+      } else {
+        showToast(`Đang ở phiên bản mới nhất (v${data.version}).`);
+      }
+    } else if (data.ok && data.hasUpdate) {
+      showToast(`Có bản cập nhật mới v${data.latestVersion} — mở "MCP & Cài đặt" để nâng cấp.`);
+    }
+  } catch (err) {
+    if (manual) showToast('Lỗi kiểm tra cập nhật: ' + (err?.message || err));
+  } finally {
+    updateCheckInFlight = false;
+    if (btn && manual) {
+      btn.disabled = false;
+      btn.textContent = prevText || '🔍 Kiểm tra cập nhật';
+    }
+  }
+}
+
+function openUpdateView(runCheck = false) {
+  switchView('mcp');
+  if (runCheck || !latestUpdateInfo) {
+    checkAppUpdates(true);
+  }
+}
+
+async function applyAppUpdate() {
+  const btn = document.getElementById('btnApplyUpdate');
+  const relaunchBtn = document.getElementById('btnRelaunchApp');
+  const statusText = document.getElementById('updStatusText');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Đang tải & build cập nhật...';
+  }
+  try {
+    const res = await fetch('/api/updates/apply', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      showToast('Cập nhật thất bại: ' + (data.error || `HTTP ${res.status}`));
+      if (statusText) {
+        statusText.textContent = `Cập nhật thất bại: ${data.error || 'Không thể kéo từ GitHub'}`;
+        statusText.className = 'text-red-400 mt-0.5';
+      }
+      return;
+    }
+
+    showToast(`Đã cập nhật lên v${data.updatedVersion}! Hãy khởi động lại app để áp dụng.`);
+    if (statusText) {
+      statusText.textContent = `✅ Đã cập nhật xong v${data.previousVersion} → v${data.updatedVersion}. Khởi động lại app để dùng bản mới!`;
+      statusText.className = 'text-emerald-300 font-medium mt-0.5';
+    }
+    if (btn) btn.classList.add('hidden');
+    if (relaunchBtn && window.veoDesktop?.relaunchApp) {
+      relaunchBtn.classList.remove('hidden');
+    }
+    const navBadge = document.getElementById('navUpdateBadge');
+    if (navBadge) navBadge.classList.add('hidden');
+  } catch (err) {
+    showToast('Lỗi cập nhật: ' + (err?.message || err));
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '⚡ Cập nhật ngay (1-Click)';
+    }
+  }
+}
+
+async function relaunchDesktopApp() {
+  if (window.veoDesktop?.relaunchApp) {
+    await window.veoDesktop.relaunchApp();
+  } else {
+    showToast('Hãy khởi động lại máy chủ để áp dụng phiên bản mới.');
+  }
+}
+
+function openReleasePage() {
+  const url =
+    latestUpdateInfo?.releaseUrl ||
+    'https://github.com/huynhphamthanhtri/ai-studio-veo-hub/releases';
+  if (window.veoDesktop?.openExternal) {
+    window.veoDesktop.openExternal(url);
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
 function connectUiSocket() {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   uiWs = new WebSocket(`${proto}//${window.location.host}/ws/ui`);
@@ -1864,3 +2167,4 @@ loadLibrary();
 renderMcpConfig();
 connectUiSocket();
 setInterval(loadAccounts, 6000);
+setTimeout(() => checkAppUpdates(false), 1200);

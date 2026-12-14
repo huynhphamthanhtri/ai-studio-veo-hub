@@ -9,6 +9,18 @@ To update an existing installation on Windows:
 
 ---
 
+## [1.0.1] - 2026-12-14
+
+### Fixed
+- **Nút `+ Thêm Tài Khoản Google` & Đổi tên Video trong Electron**: Thay thế toàn bộ `window.prompt()` (không được Electron Desktop hỗ trợ) bằng hộp thoại `#textInputModal` chuẩn dark-UI (hỗ trợ auto-focus, `Enter` xác nhận, `Escape` hủy).
+
+### Added
+- **Kiểm tra & Cập nhật 1-Click từ GitHub (`src/core/updater.ts`)**:
+  - Tự động kiểm tra phiên bản mới từ GitHub Releases khi mở app và hiển thị badge thông báo ở sidebar + tab **MCP & Cài đặt**.
+  - Thêm nút **Kiểm tra cập nhật**, **Cập nhật ngay (1-Click)** (`git pull --ff-only` + đồng bộ npm nếu cần + `npm run build`), và **Khởi động lại App ngay** trong Electron Desktop.
+
+---
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

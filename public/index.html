@@ -42,11 +42,18 @@
         </button>
         <button id="nav-mcp" onclick="switchView('mcp')" class="nav-item">
           <span>🔌</span><span>MCP & Cài đặt</span>
+          <span id="navUpdateBadge" class="ml-auto hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold">Mới</span>
         </button>
       </nav>
     </div>
 
     <div class="space-y-2.5 border-t border-[#232836] pt-3 text-xs">
+      <div class="flex items-center justify-between text-gray-400">
+        <span>Phiên bản</span>
+        <button id="sidebarVersionBtn" onclick="openUpdateView()" title="Bấm để kiểm tra cập nhật" class="px-2 py-0.5 rounded bg-[#1a1f29] hover:bg-[#232938] text-cyan-300 font-medium transition">
+          v1.0.1
+        </button>
+      </div>
       <div class="flex items-center justify-between text-gray-400">
         <span>Chế độ chạy</span>
         <span id="desktopModeBadge" class="px-2 py-0.5 rounded bg-[#1a1f29] text-gray-300 font-medium">Web Hub</span>
@@ -55,6 +62,9 @@
         <span>Live Socket</span>
         <span id="wsStatusBadge" class="text-emerald-400 font-medium">● Connecting</span>
       </div>
+      <button id="btnSidebarCheckUpdate" onclick="openUpdateView(true)" class="w-full py-1.5 rounded-lg bg-[#161a24] hover:bg-[#202636] border border-[#2a3142] text-gray-300 transition text-[11px]">
+        🔄 Kiểm tra cập nhật
+      </button>
       <button onclick="openOutputFolder()" class="w-full py-2 rounded-lg bg-[#1a1f29] hover:bg-[#232938] border border-[#2c3344] text-gray-200 transition text-xs">
         📂 Mở thư mục Output
       </button>
@@ -554,6 +564,51 @@
               </div>
             </div>
           </div>
+
+          <!-- Software Update Card -->
+          <div class="rounded-xl bg-[#10131a] border border-[#242a38] p-4 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 class="text-sm font-semibold text-white">🔄 Phiên bản & Kiểm tra Cập nhật (GitHub)</h3>
+                <p id="updStatusText" class="text-gray-400 mt-0.5">Chưa kiểm tra cập nhật từ GitHub.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btnCheckUpdates" onclick="checkAppUpdates(true)" class="px-3.5 py-1.5 rounded-lg bg-[#1d222e] hover:bg-[#272f40] border border-[#2e3647] text-gray-200 font-medium transition">
+                  🔍 Kiểm tra cập nhật
+                </button>
+                <button id="btnApplyUpdate" onclick="applyAppUpdate()" class="hidden px-3.5 py-1.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold glow-btn transition">
+                  ⚡ Cập nhật ngay (1-Click)
+                </button>
+                <button id="btnRelaunchApp" onclick="relaunchDesktopApp()" class="hidden px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-[#061812] font-semibold transition">
+                  🔄 Khởi động lại App ngay
+                </button>
+                <button onclick="openReleasePage()" class="px-3 py-1.5 rounded-lg bg-[#191d26] hover:bg-[#232936] border border-[#2e3647] text-gray-300 transition">
+                  🌐 GitHub Releases
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="rounded-lg bg-[#0b0d12] border border-[#222836] px-3 py-2">
+                <div class="text-[10px] text-gray-400">Bản đang cài</div>
+                <div id="updCurrentVersion" class="text-sm font-bold text-white mt-0.5">v...</div>
+              </div>
+              <div class="rounded-lg bg-[#0b0d12] border border-[#222836] px-3 py-2">
+                <div class="text-[10px] text-gray-400">Git Commit</div>
+                <div id="updCurrentCommit" class="text-sm font-mono text-cyan-300 mt-0.5">—</div>
+              </div>
+              <div class="rounded-lg bg-[#0b0d12] border border-[#222836] px-3 py-2">
+                <div class="text-[10px] text-gray-400">Bản mới nhất</div>
+                <div id="updLatestVersion" class="text-sm font-bold text-gray-300 mt-0.5">—</div>
+              </div>
+              <div class="rounded-lg bg-[#0b0d12] border border-[#222836] px-3 py-2">
+                <div class="text-[10px] text-gray-400">Lần kiểm tra cuối</div>
+                <div id="updCheckedAt" class="text-xs text-gray-300 mt-1">—</div>
+              </div>
+            </div>
+
+            <div id="updNotesBox" class="hidden rounded-lg bg-[#0b0d12] border border-[#252b38] p-3 text-[11px] text-gray-300 whitespace-pre-wrap max-h-44 overflow-auto"></div>
+          </div>
         </div>
       </section>
     </main>
@@ -832,6 +887,25 @@
       <button onclick="stepLightbox(1)" id="lightboxNextBtn" class="px-3 py-6 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-white text-sm font-bold transition shrink-0">
         →
       </button>
+    </div>
+  </div>
+
+  <!-- Shared Text Input Modal (replaces unsupported Electron window.prompt) -->
+  <div id="textInputModal" class="fixed inset-0 z-50 hidden bg-black/75 flex items-center justify-center p-6">
+    <div class="studio-card max-w-md w-full p-5 space-y-4 text-xs">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="textInputModalTitle" class="text-sm font-semibold text-white">Nhập thông tin</h3>
+        <button onclick="closeTextInputModal(null)" class="px-2.5 py-1 rounded bg-[#232936] text-gray-300 hover:text-white">Đóng</button>
+      </div>
+      <p id="textInputModalDesc" class="hidden text-gray-400 leading-relaxed"></p>
+      <div>
+        <label id="textInputModalLabel" class="block text-gray-400 mb-1.5">Giá trị</label>
+        <input id="textInputModalField" type="text" class="w-full rounded-lg bg-[#0b0d12] border border-[#2a3140] focus:border-cyan-400 focus:outline-none px-3 py-2 text-white" />
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeTextInputModal(null)" class="px-4 py-2 rounded-lg bg-[#1d222e] hover:bg-[#262d3c] text-gray-300">Hủy</button>
+        <button id="textInputModalConfirmBtn" onclick="confirmTextInputModal()" class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-[#071317] font-semibold">Xác nhận</button>
+      </div>
     </div>
   </div>
 

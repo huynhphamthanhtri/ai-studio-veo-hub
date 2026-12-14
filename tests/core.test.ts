@@ -28,6 +28,9 @@ const { ProjectStore, buildSceneFilePath, getProjectOutputDir, slugifySafe } = a
 );
 const { ExtensionBridge } = await import('../src/core/extensionBridge.js');
 const { VeoWorkerPool } = await import('../src/core/veoWorkerPool.js');
+const { compareSemver, parseGitHubSlug, checkForUpdates, getLocalAppVersionInfo } = await import(
+  '../src/core/updater.js'
+);
 
 function buildBox(type: string, payload: Buffer): Buffer {
   const header = Buffer.alloc(8);
@@ -593,5 +596,65 @@ describe('AI Studio Veo Hub Core', () => {
 
       ws.close();
     });
+  });
+
+  it('compares SemVer versions, parses GitHub slug, and detects updates cleanly', async () => {
+    expect(compareSemver('1.0.1', '1.0.0')).toBe(1);
+    expect(compareSemver('v1.2.0', '1.1.9')).toBe(1);
+    expect(compareSemver('v1.0.1', '1.0.1')).toBe(0);
+    expect(compareSemver('1.0.0', '1.0.2')).toBe(-1);
+
+    expect(parseGitHubSlug('https://github.com/huynhphamthanhtri/ai-studio-veo-hub.git')).toBe(
+      'huynhphamthanhtri/ai-studio-veo-hub'
+    );
+    expect(parseGitHubSlug('git@github.com:org/repo.git')).toBe('org/repo');
+
+    const rootDir = mkdtempSync(path.join(tempDataDir, 'upd-proj-'));
+    writeFileSync(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({
+        name: 'ai-studio-veo-hub',
+        version: '1.0.0',
+        repository: { url: 'https://github.com/huynhphamthanhtri/ai-studio-veo-hub.git' }
+      })
+    );
+
+    const local = await getLocalAppVersionInfo(rootDir);
+    expect(local.version).toBe('1.0.0');
+    expect(local.gitAvailable).toBe(false);
+
+    const mockFetchHasUpdate = (async () =>
+      new Response(
+        JSON.stringify({
+          tag_name: 'v1.0.1',
+          name: 'v1.0.1',
+          body: 'Fix Add Account modal + In-app update check',
+          html_url: 'https://github.com/huynhphamthanhtri/ai-studio-veo-hub/releases/tag/v1.0.1',
+          published_at: '2026-12-14T06:00:00Z'
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    const resUpdate = await checkForUpdates(rootDir, { fetchImpl: mockFetchHasUpdate });
+    expect(resUpdate.ok).toBe(true);
+    expect(resUpdate.hasUpdate).toBe(true);
+    expect(resUpdate.latestVersion).toBe('1.0.1');
+    expect(resUpdate.source).toBe('github-releases');
+
+    const mockFetchFallback = (async (url: string | URL | Request) => {
+      const s = String(url);
+      if (s.includes('/releases/latest')) {
+        return new Response('Not found', { status: 404 });
+      }
+      return new Response(JSON.stringify({ version: '1.0.0' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }) as typeof fetch;
+
+    const resSame = await checkForUpdates(rootDir, { fetchImpl: mockFetchFallback });
+    expect(resSame.ok).toBe(true);
+    expect(resSame.hasUpdate).toBe(false);
+    expect(resSame.source).toBe('github-package');
   });
 });

@@ -171,6 +171,13 @@ function registerIpcHandlers(): void {
       hubUrl: hubInstance?.baseUrl || SERVER_BASE_URL
     };
   });
+
+  ipcMain.handle('desktop:relaunch-app', () => {
+    isQuitting = true;
+    app.relaunch();
+    app.quit();
+    return true;
+  });
 }
 
 const gotLock = app.requestSingleInstanceLock();
