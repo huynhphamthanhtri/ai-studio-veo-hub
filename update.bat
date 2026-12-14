@@ -2,6 +2,19 @@
 chcp 65001 >nul
 setlocal EnableExtensions
 cd /d "%~dp0"
+
+if /i not "%~1"=="--worker" (
+  copy /y "%~f0" "%TEMP%\ai-studio-veo-update.bat" >nul
+  cmd /c ""%TEMP%\ai-studio-veo-update.bat" --worker"
+  if errorlevel 1 (
+    del "%TEMP%\ai-studio-veo-update.bat" >nul 2>nul
+    exit /b 1
+  ) else (
+    del "%TEMP%\ai-studio-veo-update.bat" >nul 2>nul
+    exit /b 0
+  )
+)
+
 set "VEO_ROOT=%CD%"
 
 echo ========================================================

@@ -1,6 +1,6 @@
 {
   "name": "ai-studio-veo-hub",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Standalone Electron Desktop Studio & MCP Hub for Google Veo Text-to-Video via Multi-Account Hybrid Chrome Extension",
   "license": "MIT",
   "repository": {

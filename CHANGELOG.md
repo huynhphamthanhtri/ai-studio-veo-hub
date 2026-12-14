@@ -9,6 +9,13 @@ To update an existing installation on Windows:
 
 ---
 
+## [1.0.3] - 2026-12-14
+
+### Fixed
+- **Sửa lỗi `update.bat` tự ghi đè trong lúc chạy**: Cho `update.bat` tự sao chép sang `%TEMP%\ai-studio-veo-update.bat` ở chế độ `--worker` trước khi chạy `git pull` / giải nén ZIP, đảm bảo `cmd.exe` không bị lệch offset khi chính `update.bat` được cập nhật lên bản mới.
+
+---
+
 ## [1.0.2] - 2026-12-14
 
 ### Fixed & Improved
